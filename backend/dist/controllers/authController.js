@@ -22,6 +22,11 @@ exports.loginUser = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
     if (!user) {
         throw new AppError_1.AppError("Invalid email or password", 401);
     }
+    // 🔥 password check comes first, so nothing about the account leaks without it
+    const isMatch = await bcryptjs_1.default.compare(password, user.password);
+    if (!isMatch) {
+        throw new AppError_1.AppError("Invalid email or password", 401);
+    }
     // 🔥 role validation
     if (loginAs !== user.role) {
         throw new AppError_1.AppError(loginAs === "admin"
@@ -34,11 +39,6 @@ exports.loginUser = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
         if (!agent || !agent.isActive) {
             throw new AppError_1.AppError("Agent account is deactivated", 403);
         }
-    }
-    // 🔥 password check
-    const isMatch = await bcryptjs_1.default.compare(password, user.password);
-    if (!isMatch) {
-        throw new AppError_1.AppError("Invalid email or password", 401);
     }
     // success
     res.json({

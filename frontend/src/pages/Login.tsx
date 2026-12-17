@@ -1,127 +1,177 @@
-import { useState, useEffect, ChangeEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { FormEvent, useState } from "react";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { loginUser } from "../api/authApi";
+import { getErrorMessage } from "../api/axios";
+import { Alert, Field, Spinner } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
+import { useSlow } from "../lib/useSlow";
+import { emailError } from "../lib/validation";
+import { UserRole } from "../types/user";
 
-type Role = "admin" | "agent";
-
-type LoginProps = {
-  role: Role;
+const copy = {
+  admin: {
+    title: "Admin login",
+    heading: "Run the team from one place.",
+    text: "Upload contact lists, see how tasks are shared, and add or remove agents.",
+  },
+  agent: {
+    title: "Agent login",
+    heading: "Your contacts, ready to call.",
+    text: "See the tasks assigned to you, with notes and a phone number for each one.",
+  },
 };
 
-export default function Login({ role }: LoginProps) {
-  const navigate = useNavigate();
-  const { login: authLogin } = useAuth();
+const roles: UserRole[] = ["admin", "agent"];
+
+export default function Login({ role }: { role: UserRole }) {
+  const location = useLocation();
+  const { token, role: userRole, notice, login, logout, clearNotice } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  const [show, setShow] = useState(false);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState({ email: "", password: "" });
+  const [failure, setFailure] = useState("");
   const [loading, setLoading] = useState(false);
+  const slow = useSlow(loading);
 
-  useEffect(() => {
-    setShow(true);
-  }, []);
+  // Covers both "just logged in" and "opened this page while logged in".
+  if (token && userRole === role) {
+    const from: string | undefined = location.state?.from;
+    return (
+      <Navigate to={from?.startsWith(`/${role}`) ? from : `/${role}`} replace />
+    );
+  }
 
-  const handleLogin = async () => {
-    setError("");
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (loading) return;
+    setFailure("");
+    clearNotice();
 
-    // ✅ normalize ONLY here
-    const cleanEmail = email.trim().toLowerCase();
+    const found = {
+      email: emailError(email),
+      password: password ? "" : "Enter your password",
+    };
+    setErrors(found);
+    if (found.email || found.password) return;
 
-    if (!cleanEmail || !password) {
-      setError("Please enter email and password");
-      return;
-    }
-
+    setLoading(true);
     try {
-      setLoading(true);
-
       const data = await loginUser({
-        email: cleanEmail,
+        email: email.trim().toLowerCase(),
         password,
         loginAs: role,
       });
-
-      authLogin(data.token, data.user.role);
-
-      navigate(data.user.role === "admin" ? "/admin" : "/agent");
-    } catch (err: any) {
-      setError(err || "Invalid email or password");
-    } finally {
+      login(data.token, data.user.role);
+    } catch (err) {
+      setFailure(getErrorMessage(err));
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-dark flex items-center justify-center relative overflow-hidden px-4">
-      
-      {/* BACKGROUND */}
-      <div className="absolute w-72 h-72 bg-indigo-500/30 blur-[120px] rounded-full top-10 left-10 animate-pulse"></div>
-      <div className="absolute w-72 h-72 bg-purple-500/30 blur-[120px] rounded-full bottom-10 right-10 animate-pulse"></div>
+    <div className="grid flex-1 md:grid-cols-2">
+      <div className="hidden flex-col justify-center bg-petrol py-16 pr-12 pl-[max(1.25rem,calc((100vw-74rem)/2))] text-white md:flex">
+        <p className="max-w-md text-4xl leading-tight font-bold text-balance">
+          {copy[role].heading}
+        </p>
+        <p className="mt-4 max-w-md text-lg text-on-petrol">
+          {copy[role].text}
+        </p>
+      </div>
 
-      {/* CARD */}
-      <div
-        className={`w-full max-w-md p-8 rounded-2xl border border-white/10 
-        bg-white/10 backdrop-blur-xl shadow-2xl 
-        transition-all duration-700 
-        ${show ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"}`}
-      >
-        <h2 className="text-2xl font-semibold text-center mb-6">
-          {role === "admin" ? "Admin Login" : "Agent Login"}
-        </h2>
-
-        {/* ERROR */}
-        {error && (
-          <div className="mb-4 text-sm px-3 py-2 rounded-lg bg-red-500/10 border border-red-400/30 text-red-300">
-            {error}
-          </div>
-        )}
-
-        {/* FORM */}
-        <div className="flex flex-col gap-4">
-
-          <input
-            type="email"
-            autoComplete="off"
-            placeholder="Email"
-            value={email}
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setEmail(e.target.value) // ✅ NO transform here
-            }
-            className="h-11 px-4 rounded-lg bg-white/5 border border-white/10 
-            focus:outline-none focus:ring-2 focus:ring-indigo-500 
-            text-sm placeholder-gray-400 transition"
-          />
-
-          <input
-            type="password"
-            autoComplete="new-password"
-            placeholder="Password"
-            value={password}
-            onChange={(e: ChangeEvent<HTMLInputElement>) =>
-              setPassword(e.target.value)
-            }
-            className="h-11 px-4 rounded-lg bg-white/5 border border-white/10 
-            focus:outline-none focus:ring-2 focus:ring-indigo-500 
-            text-sm placeholder-gray-400 transition"
-          />
-
-          <button
-            type="button"
-            onClick={handleLogin}
-            disabled={loading || !email || !password}
-            className={`h-11 rounded-lg font-semibold transition-all duration-300 
-            ${
-              loading || !email || !password
-                ? "bg-indigo-500/50 cursor-not-allowed"
-                : "bg-gradient-to-r from-indigo-500 to-purple-500 hover:opacity-90 hover:scale-[1.02] shadow-lg"
-            }`}
+      <div className="flex justify-center px-5 py-12 md:items-center">
+        <div className="w-full max-w-sm">
+          {/* Role switch */}
+          <nav
+            aria-label="Choose how to log in"
+            className="relative mb-8 grid grid-cols-2 rounded-md bg-mist p-1"
           >
-            {loading ? "Logging in..." : "Login"}
-          </button>
+            <span
+              aria-hidden="true"
+              className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded border border-line bg-white transition-transform duration-200 ease-settle ${
+                role === "agent" ? "translate-x-full" : ""
+              }`}
+            />
+            {roles.map((r) => (
+              <Link
+                key={r}
+                to={`/login/${r}`}
+                replace
+                onClick={() => {
+                  setFailure("");
+                  setErrors({ email: "", password: "" });
+                }}
+                aria-current={role === r ? "page" : undefined}
+                className={`relative flex min-h-11 items-center justify-center rounded font-semibold ${
+                  role === r ? "text-ink" : "text-muted hover:text-ink"
+                }`}
+              >
+                {r === "admin" ? "Admin" : "Agent"}
+              </Link>
+            ))}
+          </nav>
 
+          <h1 className="mb-6 text-3xl font-bold">{copy[role].title}</h1>
+
+          {token && userRole ? (
+            <div className="grid gap-4">
+              <p className="text-muted">
+                You're logged in as an {userRole}. Log out first to use an{" "}
+                {role} account.
+              </p>
+              <Link to={`/${userRole}`} className="btn btn-primary">
+                Back to my dashboard
+              </Link>
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="btn btn-secondary"
+              >
+                Log out and switch
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={submit} noValidate className="grid gap-5">
+              {failure && <Alert tone="error">{failure}</Alert>}
+              {!failure && notice === "logged-out" && (
+                <Alert tone="success">You're logged out.</Alert>
+              )}
+              {!failure && notice === "expired" && (
+                <Alert tone="info">Your session ended. Log in again.</Alert>
+              )}
+
+              <Field
+                label="Email"
+                type="email"
+                name="email"
+                autoComplete="username"
+                value={email}
+                error={errors.email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <Field
+                label="Password"
+                type="password"
+                name="password"
+                autoComplete="current-password"
+                value={password}
+                error={errors.password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+
+              <button type="submit" disabled={loading} className="btn btn-primary">
+                {loading && <Spinner />}
+                {loading ? "Logging in" : "Log in"}
+              </button>
+
+              {slow && (
+                <p role="status" className="text-sm text-muted">
+                  Still connecting. The server can take up to a minute to start.
+                </p>
+              )}
+            </form>
+          )}
         </div>
       </div>
     </div>

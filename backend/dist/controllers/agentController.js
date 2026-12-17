@@ -8,21 +8,26 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const Agent_1 = require("../models/Agent");
 const User_1 = require("../models/User");
 const Task_1 = require("../models/Task");
-const distributionService_1 = __importDefault(require("../services/distributionService"));
+const taskRedistribution_service_1 = require("../services/taskRedistribution.service");
 const asyncHandler_1 = require("../utils/asyncHandler");
 const AppError_1 = require("../utils/AppError");
 const mongoose_1 = __importDefault(require("mongoose"));
 // add agent
 exports.addAgent = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
     const { name, email, mobile, password } = req.body;
-    const emailExists = (await Agent_1.Agent.findOne({ email })) ||
-        (await User_1.User.findOne({ email }));
-    if (emailExists) {
+    const existingAgent = await Agent_1.Agent.findOne({ email });
+    const existingUser = await User_1.User.findOne({ email });
+    // A login with no agent behind it was left over by an earlier removal.
+    const isLeftoverLogin = existingUser?.role === "agent" && !existingAgent;
+    if (existingAgent || (existingUser && !isLeftoverLogin)) {
         throw new AppError_1.AppError("Email already exists", 400);
     }
     const mobileExists = await Agent_1.Agent.findOne({ mobile });
     if (mobileExists) {
         throw new AppError_1.AppError("Mobile already exists", 400);
+    }
+    if (isLeftoverLogin) {
+        await existingUser.deleteOne();
     }
     const hashedPassword = await bcryptjs_1.default.hash(password, 10);
     await User_1.User.create({
@@ -37,9 +42,16 @@ exports.addAgent = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
         mobile,
         password: hashedPassword,
     });
+    // give the new agent a share of the tasks nobody has called yet
+    await (0, taskRedistribution_service_1.redistributeTasks)();
     res.status(201).json({
         message: "Agent created successfully",
-        agent,
+        agent: {
+            _id: agent._id,
+            name: agent.name,
+            email: agent.email,
+            mobile: agent.mobile,
+        },
     });
 });
 // get agents
@@ -68,16 +80,9 @@ exports.getMyProfile = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
     if (!agent) {
         throw new AppError_1.AppError("Agent not found", 404);
     }
-    res.status(201).json({
-        message: "Agent created successfully",
-        agent: {
-            id: agent._id,
-            name: agent.name,
-            email: agent.email,
-        },
-    });
+    res.status(200).json(agent);
 });
-// deactivate agent + redistribute tasks
+// deactivate agent + redistribute tasks + DELETE
 exports.deactivateAgent = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
     const id = req.params.id;
     if (!mongoose_1.default.Types.ObjectId.isValid(id)) {
@@ -87,25 +92,20 @@ exports.deactivateAgent = (0, asyncHandler_1.asyncHandler)(async (req, res) => {
     if (!agent) {
         throw new AppError_1.AppError("Agent not found", 404);
     }
-    // deactivate
-    agent.isActive = false;
-    await agent.save();
-    const tasks = await Task_1.Task.find({ agent: id });
-    if (tasks.length > 0) {
-        const activeAgents = await Agent_1.Agent.find({
-            isActive: true,
-            _id: { $ne: new mongoose_1.default.Types.ObjectId(id) },
-        });
-        if (activeAgents.length) {
-            const redistributed = (0, distributionService_1.default)(tasks, activeAgents);
-            // 🔥 optimize: Promise.all instead of loop await
-            await Promise.all(tasks.map((task, i) => {
-                task.agent = redistributed[i].agent;
-                return task.save();
-            }));
-        }
+    // The last agent can't go while tasks still need an owner.
+    const otherAgents = await Agent_1.Agent.countDocuments({
+        _id: { $ne: agent._id },
+        isActive: true,
+    });
+    if (!otherAgents && (await Task_1.Task.exists({}))) {
+        throw new AppError_1.AppError("This is the only agent and there are tasks assigned. Add another agent or delete the tasks first.", 400);
     }
+    // Hand their tasks over first, so a failure can't leave tasks without an owner.
+    await (0, taskRedistribution_service_1.redistributeTasks)(id);
+    // The login is a separate record with its own id, so match it by email.
+    await agent.deleteOne();
+    await User_1.User.deleteOne({ email: agent.email, role: "agent" });
     res.json({
-        message: "Agent deactivated and tasks reassigned",
+        message: "Agent deleted and tasks redistributed",
     });
 });

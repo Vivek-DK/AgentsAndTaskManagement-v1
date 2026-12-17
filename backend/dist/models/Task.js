@@ -33,8 +33,9 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Task = void 0;
+exports.Task = exports.TASK_STATUSES = void 0;
 const mongoose_1 = __importStar(require("mongoose"));
+exports.TASK_STATUSES = ["pending", "called", "done"];
 // ✅ Schema
 const taskSchema = new mongoose_1.Schema({
     FirstName: {
@@ -47,6 +48,11 @@ const taskSchema = new mongoose_1.Schema({
     },
     Notes: {
         type: String,
+    },
+    status: {
+        type: String,
+        enum: exports.TASK_STATUSES,
+        default: "pending",
     },
     agent: {
         type: mongoose_1.Schema.Types.ObjectId,

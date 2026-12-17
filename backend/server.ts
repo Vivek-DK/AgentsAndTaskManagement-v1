@@ -33,13 +33,15 @@ app.use(
   })
 );
 
-// rate limit
-app.use(
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-  })
-);
+// The host puts one proxy in front of the app. Without this, every visitor
+// shares the proxy's address, and so shares one rate limit.
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+// rate limit: stricter on login, to slow down password guessing
+app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, max: 100 }));
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 1000 }));
 
 // logging
 if (env.NODE_ENV === "development") {

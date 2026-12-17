@@ -49,6 +49,37 @@ export const getTasksByAgentId = asyncHandler(
   }
 );
 
+// agent sets the status of one of their own tasks
+export const updateTaskStatus = asyncHandler(
+  async (req: Request, res: Response) => {
+    const id = req.params.id as string;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new AppError("Invalid task id", 400);
+    }
+
+    const agent = await Agent.findOne({ email: req.user?.email });
+
+    if (!agent) {
+      throw new AppError("Agent not found", 404);
+    }
+
+    const task = await Task.findOneAndUpdate(
+      { _id: id, agent: agent._id },
+      { status: req.body.status }
+    );
+
+    if (!task) {
+      throw new AppError(
+        "This task isn't assigned to you any more. Refresh your list.",
+        404
+      );
+    }
+
+    res.json({ message: "Status updated", status: req.body.status });
+  }
+);
+
 // delete single task
 export const deleteTask = asyncHandler(
   async (req: Request, res: Response) => {

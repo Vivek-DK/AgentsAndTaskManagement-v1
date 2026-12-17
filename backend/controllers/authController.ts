@@ -34,6 +34,13 @@ export const loginUser = asyncHandler(
       throw new AppError("Invalid email or password", 401);
     }
 
+    // 🔥 password check comes first, so nothing about the account leaks without it
+    const isMatch = await bcrypt.compare(password, user.password);
+
+    if (!isMatch) {
+      throw new AppError("Invalid email or password", 401);
+    }
+
     // 🔥 role validation
     if (loginAs !== user.role) {
       throw new AppError(
@@ -51,13 +58,6 @@ export const loginUser = asyncHandler(
       if (!agent || !agent.isActive) {
         throw new AppError("Agent account is deactivated", 403);
       }
-    }
-
-    // 🔥 password check
-    const isMatch = await bcrypt.compare(password, user.password);
-
-    if (!isMatch) {
-      throw new AppError("Invalid email or password", 401);
     }
 
     // success

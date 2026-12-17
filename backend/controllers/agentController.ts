@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { Agent } from "../models/Agent";
 import { User } from "../models/User";
 import { Task } from "../models/Task";
-import { redistributeAllTasks } from "../services/taskRedistribution.service";
+import { redistributeTasks } from "../services/taskRedistribution.service";
 import { asyncHandler } from "../utils/asyncHandler";
 import { AppError } from "../utils/AppError";
 import mongoose from "mongoose";
@@ -12,11 +12,13 @@ import mongoose from "mongoose";
 export const addAgent = asyncHandler(async (req: Request, res: Response) => {
   const { name, email, mobile, password } = req.body;
 
-  const emailExists =
-    (await Agent.findOne({ email })) ||
-    (await User.findOne({ email }));
+  const existingAgent = await Agent.findOne({ email });
+  const existingUser = await User.findOne({ email });
 
-  if (emailExists) {
+  // A login with no agent behind it was left over by an earlier removal.
+  const isLeftoverLogin = existingUser?.role === "agent" && !existingAgent;
+
+  if (existingAgent || (existingUser && !isLeftoverLogin)) {
     throw new AppError("Email already exists", 400);
   }
 
@@ -24,6 +26,10 @@ export const addAgent = asyncHandler(async (req: Request, res: Response) => {
 
   if (mobileExists) {
     throw new AppError("Mobile already exists", 400);
+  }
+
+  if (isLeftoverLogin) {
+    await existingUser.deleteOne();
   }
 
   const hashedPassword = await bcrypt.hash(password, 10);
@@ -42,12 +48,17 @@ export const addAgent = asyncHandler(async (req: Request, res: Response) => {
     password: hashedPassword,
   });
 
-  // 🔥 REDISTRIBUTE ALL TASKS
-  await redistributeAllTasks();
+  // give the new agent a share of the tasks nobody has called yet
+  await redistributeTasks();
 
   res.status(201).json({
     message: "Agent created successfully",
-    agent,
+    agent: {
+      _id: agent._id,
+      name: agent.name,
+      email: agent.email,
+      mobile: agent.mobile,
+    },
   });
 });
 
@@ -105,12 +116,25 @@ export const deactivateAgent = asyncHandler(
       throw new AppError("Agent not found", 404);
     }
 
-    // 🔥 DELETE AGENT FIRST
-    await Agent.findByIdAndDelete(id);
-    await User.findByIdAndDelete(id);
+    // The last agent can't go while tasks still need an owner.
+    const otherAgents = await Agent.countDocuments({
+      _id: { $ne: agent._id },
+      isActive: true,
+    });
 
-    // 🔥 REDISTRIBUTE ALL TASKS (NOT JUST ONE AGENT)
-    await redistributeAllTasks();
+    if (!otherAgents && (await Task.exists({}))) {
+      throw new AppError(
+        "This is the only agent and there are tasks assigned. Add another agent or delete the tasks first.",
+        400
+      );
+    }
+
+    // Hand their tasks over first, so a failure can't leave tasks without an owner.
+    await redistributeTasks(id);
+
+    // The login is a separate record with its own id, so match it by email.
+    await agent.deleteOne();
+    await User.deleteOne({ email: agent.email, role: "agent" });
 
     res.json({
       message: "Agent deleted and tasks redistributed",

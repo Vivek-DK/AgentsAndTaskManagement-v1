@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { upload } from "../middleware/uploadMiddleware";
+import { uploadSingle } from "../middleware/uploadMiddleware";
 import { protect } from "../middleware/authMiddleware";
 import authorize from "../middleware/authorize";
 import { uploadAndDistribute } from "../controllers/uploadController";
@@ -11,7 +11,7 @@ router.post(
   "/",
   protect,
   authorize("admin"),
-  upload.single("file"),
+  uploadSingle,
   uploadAndDistribute
 );
 

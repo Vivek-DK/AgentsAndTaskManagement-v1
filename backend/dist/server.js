@@ -22,16 +22,20 @@ const app = (0, express_1.default)();
 app.use((0, helmet_1.default)());
 app.use((0, cors_1.default)({
     origin: [
-        "https://agents-and-task-management.vercel.app",
+        "https://agents-and-task-management-v1.vercel.app",
         "http://localhost:5173",
+        "http://localhost:5174",
     ],
     credentials: true,
 }));
-// rate limit
-app.use((0, express_rate_limit_1.default)({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-}));
+// The host puts one proxy in front of the app. Without this, every visitor
+// shares the proxy's address, and so shares one rate limit.
+if (env_1.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+// rate limit: stricter on login, to slow down password guessing
+app.use("/api/auth", (0, express_rate_limit_1.default)({ windowMs: 15 * 60 * 1000, max: 100 }));
+app.use((0, express_rate_limit_1.default)({ windowMs: 15 * 60 * 1000, max: 1000 }));
 // logging
 if (env_1.env.NODE_ENV === "development") {
     app.use((0, morgan_1.default)("dev"));

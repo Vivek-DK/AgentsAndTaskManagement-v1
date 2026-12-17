@@ -18,7 +18,7 @@ export default defineConfig({
     // 🔥 IMPORTANT (backend proxy)
     proxy: {
       "/api": {
-        target: "http://localhost:5000",
+        target: process.env.API_PROXY || "http://localhost:5000",
         changeOrigin: true,
       },
     },

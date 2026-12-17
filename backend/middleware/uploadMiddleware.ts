@@ -1,6 +1,7 @@
 import multer from "multer";
 import path from "path";
-import { Request } from "express";
+import { NextFunction, Request, Response } from "express";
+import { AppError } from "../utils/AppError";
 
 // configure storage
 const storage = multer.diskStorage({
@@ -33,12 +34,32 @@ const fileFilter = (
   if (allowedTypes.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error("Only CSV and Excel files allowed"));
+    cb(new AppError("Only CSV and Excel files allowed", 400));
   }
 };
 
 // multer instance
-export const upload = multer({
+const upload = multer({
   storage,
   fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
 });
+
+// reads the "file" field and turns multer's own errors into a 400
+export const uploadSingle = (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  upload.single("file")(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError) {
+      return next(
+        new AppError(
+          err.code === "LIMIT_FILE_SIZE" ? "File is over 5 MB" : err.message,
+          400
+        )
+      );
+    }
+    next(err);
+  });
+};

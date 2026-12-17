@@ -1,35 +1,31 @@
 import { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-
-type Role = "admin" | "agent";
+import { UserRole } from "../types/user";
 
 type ProtectedRouteProps = {
   children: ReactNode;
-  role?: Role;
+  role: UserRole;
 };
 
-export default function ProtectedRoute({
-  children,
-  role,
-}: ProtectedRouteProps) {
+export default function ProtectedRoute({ children, role }: ProtectedRouteProps) {
   const { token, role: userRole } = useAuth();
   const location = useLocation();
 
-  // no token → redirect to login (preserve route)
-  if (!token) {
+  // not logged in, go to the login page for this area and come back after
+  if (!token || !userRole) {
     return (
       <Navigate
-        to="/login/admin"
+        to={`/login/${role}`}
         replace
-        state={{ from: location }}
+        state={{ from: location.pathname }}
       />
     );
   }
 
-  // role mismatch or missing role
-  if (role && (!userRole || role !== userRole)) {
-    return <Navigate to="/" replace />;
+  // logged in with the other role
+  if (role !== userRole) {
+    return <Navigate to={`/${userRole}`} replace />;
   }
 
   return <>{children}</>;

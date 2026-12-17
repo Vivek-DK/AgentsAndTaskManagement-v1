@@ -9,7 +9,6 @@ const distributeTasks = (tasks, agents) => {
     const remainingTasks = totalTasks % totalAgents;
     const result = [];
     let taskIndex = 0;
-    // equal distribution
     for (let i = 0; i < totalAgents; i++) {
         for (let j = 0; j < baseTasks; j++) {
             result.push({
@@ -19,7 +18,6 @@ const distributeTasks = (tasks, agents) => {
             taskIndex++;
         }
     }
-    // remaining tasks
     for (let i = 0; i < remainingTasks; i++) {
         result.push({
             ...tasks[taskIndex],

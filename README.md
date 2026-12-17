@@ -50,15 +50,18 @@ Agents can:
 - Secure login
 - Personal dashboard
 - View assigned tasks only
+- Mark each task as To call, Called or Done
+- Tap a phone number to call
 - Profile management
 
 ---
 
 ### 📂 Task Management
 - Bulk upload support (CSV, XLSX)
-- File validation (headers + schema)
+- Every row is checked, and problems are listed with their row number
+- Repeated phone numbers are skipped, and `+91` numbers are accepted
 - Balanced distribution algorithm
-- Automatic reassignment
+- Automatic reassignment when the team changes
 
 ---
 
@@ -66,9 +69,11 @@ Agents can:
 
 Balanced **round-robin algorithm**:
 
-- Tasks divided equally among active agents
-- Extra tasks distributed sequentially
-- Rebalancing happens when agents deactivate
+- Each upload is divided equally among active agents
+- Extra tasks go to the agents with the fewest open tasks
+- When an agent joins, they get a share of the tasks nobody has called yet
+- When an agent leaves, their tasks go to the other agents
+- A contact that has been called stays with the agent who called them
 
 Example:
 25 Tasks + 5 Agents → Each gets 5 tasks
@@ -200,6 +205,7 @@ FirstName, Phone, Notes
 
 - GET /api/tasks/my-tasks  
 - GET /api/upload/tasks  
+- PATCH /api/tasks/:id/status  
 - DELETE /api/tasks/:id  
 - DELETE /api/tasks  
 
@@ -215,39 +221,37 @@ FirstName, Phone, Notes
 - Role-Based Access Control  
 - Rate Limiting  
 - Input Validation (Joi)  
-- MongoDB Sanitization  
 
 ---
 
 ## 🎯 UI/UX Highlights
 
-- Glassmorphism UI  
+- Clean, light interface with solid colours  
 - Fully Responsive Design  
 - Smooth Animations  
 - Loading States & Feedback  
-- Real-time UI Updates  
+- Lists update straight after every change  
 
 ---
 
 ## 📸 Screenshots
 
 ### Landing Page
-![image alt](https://github.com/Vivek-DK/AgentsAndTaskManagement-v1/blob/95e0df4b0e26cc387d45b054645e9b8c97cb3969/project_images/landing_page.png)
+![landing_page.png](project_images/landing_page.png)
 
 ---
 ### Admin Dashboard
-![image alt](https://github.com/Vivek-DK/AgentsAndTaskManagement-v1/blob/8432dc8ef2d914fbfc11e1aa34550fb3badd6431/project_images/admin-dashboard.png)
+![admin-dashboard.png](project_images/admin-dashboard.png)
 
 ---
 ### Agent Dashboard
-![image alt](https://github.com/Vivek-DK/AgentsAndTaskManagement-v1/blob/8432dc8ef2d914fbfc11e1aa34550fb3badd6431/project_images/Agent-dashboard.png)
+![Agent-dashboard.png](project_images/Agent-dashboard.png)
 
 
 ---
 
 ## 📈 Future Improvements
 
-- Task Status Tracking  
 - Notification System  
 - Analytics Dashboard  
 - Pagination & Performance Optimization  

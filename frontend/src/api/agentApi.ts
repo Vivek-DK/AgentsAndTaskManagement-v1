@@ -1,6 +1,5 @@
 import api from "./axios";
 import { Agent } from "../types/agent";
-import { Task } from "../types/task";
 
 export const createAgent = async (data: {
   name: string;
@@ -17,12 +16,6 @@ export const getMyProfile = async (): Promise<Agent> => {
 
 export const getAgents = async (): Promise<Agent[]> => {
   return await api.get<Agent[]>("/agents");
-};
-
-export const getTasksByAgentId = async (
-  id: string
-): Promise<Task[]> => {
-  return await api.get<Task[]>(`/tasks/agent/${id}`);
 };
 
 export const deactivateAgent = async (id: string) => {
