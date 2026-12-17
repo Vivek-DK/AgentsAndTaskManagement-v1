@@ -1,174 +1,109 @@
-# 🚀 Agents & Task Management System
+# AgentTask Manager
 
-A scalable full-stack web application for managing agents and distributing tasks efficiently using automated logic. Built with **MERN + TypeScript + Tailwind CSS**, featuring role-based access, bulk task processing, and a modern dashboard UI.
+A web app that shares a list of contacts equally between a team of agents. An admin uploads a spreadsheet, every row becomes a task, and each agent sees only the contacts assigned to them.
 
----
+**[Live site](https://agents-and-task-management-v1.vercel.app)** | **[API](https://agentsandtaskmanagement-v1.onrender.com)**
 
-## 🌐 Live Demo
+![Home page with a working demo of how contacts are shared between agents](project_images/landing_page.png)
 
-Frontend: https://agents-and-task-management-v1.vercel.app  
-Backend: https://agentsandtaskmanagement-v1.onrender.com  
+## Contents
 
----
+- [Features](#features)
+- [How tasks are shared](#how-tasks-are-shared)
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Upload format](#upload-format)
+- [API reference](#api-reference)
+- [Security](#security)
+- [Project structure](#project-structure)
 
-## 📌 Overview
+## Features
 
-This system solves real-world task allocation problems in team environments.
+**Admins**
 
-Admins can:
-- Manage agents
-- Upload tasks in bulk (CSV/XLSX)
-- Automatically distribute tasks
-- Monitor workflows
+- Upload contacts from a CSV or Excel file
+- See problem rows with their row number and reason, then fix them or import only the valid rows
+- Search tasks and filter them by status
+- See how many open and completed tasks each agent has
+- Add and remove agents and other admins
 
-Agents can:
-- Access only assigned tasks
-- View personal dashboard
+**Agents**
 
----
-
-## ✨ Core Features
-
-### 🔐 Authentication & Authorization
-- JWT-based authentication
-- Role-based access (Admin / Agent)
-- Protected API routes
-
----
-
-### 👨‍💼 Admin Capabilities
-- Create / deactivate agents
-- Create / delete admins
-- Upload tasks via CSV / XLSX
-- Automatic task distribution
-- Delete individual / all tasks
-- Monitor agents & tasks
-
----
-
-### 👨‍💻 Agent Capabilities
-- Secure login
-- Personal dashboard
-- View assigned tasks only
+- See only their own tasks, with notes for each contact
+- Call a contact by tapping the phone number
 - Mark each task as To call, Called or Done
-- Tap a phone number to call
-- Profile management
 
----
+## How tasks are shared
 
-### 📂 Task Management
-- Bulk upload support (CSV, XLSX)
-- Every row is checked, and problems are listed with their row number
-- Repeated phone numbers are skipped, and `+91` numbers are accepted
-- Balanced distribution algorithm
-- Automatic reassignment when the team changes
+| Event | What happens |
+| --- | --- |
+| A file is uploaded | Rows are split equally between agents. Any left over go to the agents with the fewest open tasks. |
+| An agent joins | They receive a share of the tasks nobody has called yet. |
+| An agent leaves | Their tasks go to the remaining agents and keep their status. |
 
----
+When an agent joins or leaves, a contact marked Called or Done stays with its agent unless that agent is the one leaving.
 
-## 🧠 Task Distribution Logic
+The rules are in [`distributionService.ts`](backend/services/distributionService.ts) and [`rebalance.service.ts`](backend/services/rebalance.service.ts).
 
-Balanced **round-robin algorithm**:
+## Screenshots
 
-- Each upload is divided equally among active agents
-- Extra tasks go to the agents with the fewest open tasks
-- When an agent joins, they get a share of the tasks nobody has called yet
-- When an agent leaves, their tasks go to the other agents
-- A contact that has been called stays with the agent who called them
+### Admin: agents and their workload
 
-Example:
-25 Tasks + 5 Agents → Each gets 5 tasks
+![Admin page listing agents with their open and completed tasks](project_images/admin-dashboard.png)
 
+### Agent: assigned tasks
 
----
+![Agent page listing assigned contacts with a status for each one](project_images/Agent-dashboard.png)
 
-## 🛠 Tech Stack
+## Tech stack
 
-### Frontend
-- React (Vite)
-- TypeScript
-- Tailwind CSS
-- Axios
-- React Router
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Axios |
+| Backend | Node.js, Express 5, TypeScript, Joi, Multer |
+| Database | MongoDB with Mongoose |
+| Authentication | JSON Web Tokens, bcrypt |
+| Hosting | Vercel (frontend), Render (backend) |
 
-### Backend
-- Node.js
-- Express.js
-- TypeScript
-- JWT Authentication
-- Multer (file upload)
-- Joi (validation)
+## Getting started
 
-### Database
-- MongoDB
-- Mongoose
+You need Node.js 20.19+ or 22.12+ and a MongoDB database, either local or on MongoDB Atlas.
 
----
-
-## 🏗 Project Structure
-```
-project-root/
-│
-├── backend/
-│ ├── controllers/
-│ ├── services/
-│ ├── models/
-│ ├── routes/
-│ ├── validators/
-│ └── utils/
-│
-├── frontend/
-│ ├── components/
-│ ├── pages/
-│ ├── api/
-│ ├── context/
-│ └── layout/
-│
-└── README.md
-```
-
-
----
-
-## ⚙️ Environment Variables
-
-### Backend `.env`
-```
-NODE_ENV=production
-PORT=5000
-
-MONGO_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-
-ADMIN_EMAIL=your_admin_email
-ADMIN_PASSWORD=your_admin_password
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone Repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Vivek-DK/AgentsAndTaskManagement-v1.git
 cd AgentsAndTaskManagement-v1
 ```
 
-### 2. Backend Setup
+### 2. Configure the backend
+
+Set these values in `backend/.env`. Never commit real credentials.
+
+```env
+NODE_ENV=development
+PORT=5000
+MONGO_URI=mongodb://127.0.0.1:27017/agenttask
+JWT_SECRET=replace_with_a_long_random_string
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=replace_with_a_strong_password
+```
+
+### 3. Start the backend
 
 ```bash
 cd backend
 npm install
+npx ts-node seedAdmin.ts
 npm run dev
 ```
-Build for production:
 
-```
-npm run build
-npm start
-```
+`seedAdmin.ts` creates the first admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Run it once. It does nothing when `NODE_ENV` is `production`.
 
-### 3. Frontend Setup
+### 4. Start the frontend
+
+In a second terminal, from the project root:
 
 ```bash
 cd frontend
@@ -176,102 +111,103 @@ npm install
 npm run dev
 ```
 
----
+The app opens at `http://localhost:5173` and sends API requests to `http://localhost:5000`.
 
-## 📦 File Upload Format
+If port 5000 is taken, which is common on macOS, set another `PORT` in `backend/.env` and start the frontend with the same port:
 
-Supported formats:
-- `.csv`
-- `.xlsx`
+```bash
+API_PROXY=http://localhost:5001 npm run dev
+```
 
-Required headers:
-FirstName, Phone, Notes
+### Production
 
----
+| Part | Build | Start or output | Settings |
+| --- | --- | --- | --- |
+| Backend | `npm install && npm run build` | `npm start` | The variables above, with `NODE_ENV=production` |
+| Frontend | `npm run build` | `dist/` | `VITE_API_URL`, the backend address ending in `/api` |
 
-## 🔌 API Overview
+Add the frontend address to the allowed origins in `backend/server.ts`.
 
-### Auth
+## Upload format
 
-- POST /api/auth/login
+Files can be `.csv`, `.xlsx` or `.xls`, up to 5 MB. The first row must contain these column names:
 
-### Agents
+| Column | Required value | Example |
+| --- | --- | --- |
+| `FirstName` | Yes | Rahul |
+| `Phone` | Yes, 10 digits. The `+91` country code is accepted. | 9876543210 |
+| `Notes` | No, cells can be empty | Follow up on the product demo |
 
-- GET /api/agents  
-- POST /api/agents  
-- DELETE /api/agents/:id  
+A row is reported instead of imported when:
 
-### Tasks
+- the name is missing, or the phone number is not valid
+- the phone number already belongs to a task, or appears earlier in the file
+- Excel has shortened the number, for example to `9.88E+09`, so its last digits are lost
 
-- GET /api/tasks/my-tasks  
-- GET /api/upload/tasks  
-- PATCH /api/tasks/:id/status  
-- DELETE /api/tasks/:id  
-- DELETE /api/tasks  
+Sample files are in [`test_files`](test_files).
 
-### Upload
+## API reference
 
-- POST /api/upload
+All routes start with `/api`. Every route except login needs an `Authorization: Bearer <token>` header.
 
----
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/auth/login` | Public | Log in as an admin or agent |
+| GET | `/agents` | Admin | List agents |
+| POST | `/agents` | Admin | Add an agent |
+| DELETE | `/agents/:id` | Admin | Remove an agent and reassign their tasks |
+| GET | `/agents/me` | Agent | Get the logged-in agent's profile |
+| POST | `/upload` | Admin | Upload a file and share its tasks |
+| GET | `/upload/tasks` | Admin | List all tasks |
+| GET | `/tasks/agent/:agentId` | Admin | List one agent's tasks |
+| GET | `/tasks/my-tasks` | Agent | List the logged-in agent's tasks |
+| PATCH | `/tasks/:id/status` | Agent | Set a task to `pending`, `called` or `done` |
+| DELETE | `/tasks/:id` | Admin | Delete a task |
+| DELETE | `/tasks` | Admin | Delete all tasks |
+| GET | `/admin` | Admin | List admins |
+| GET | `/admin/me` | Admin | Get the logged-in admin's profile |
+| POST | `/admin/create-admin` | Admin | Add an admin |
+| POST | `/admin/delete` | Admin | Delete an admin |
 
-## 🔐 Security
+## Security
 
-- JWT Authentication  
-- Role-Based Access Control  
-- Rate Limiting  
-- Input Validation (Joi)  
+- Passwords are hashed with bcrypt and never returned by the API
+- Tokens expire after one day, and stop working as soon as an account is removed
+- Every protected route checks the user's role on the server
+- Request bodies are validated with Joi
+- Requests are rate limited, with a stricter limit on login
+- Helmet sets secure HTTP headers, and CORS allows only known origins
 
----
+## Project structure
 
-## 🎯 UI/UX Highlights
+```text
+backend/
+  config/         Environment and database setup
+  controllers/    Request handling
+  middleware/     Authentication, roles, validation, file upload
+  models/         Mongoose models
+  routes/         API routes
+  services/       Task sharing rules
+  utils/          File parsing and error helpers
+  validators/     Joi schemas
+  seedAdmin.ts    Creates the first admin
+  server.ts       Entry point
 
-- Clean, light interface with solid colours  
-- Fully Responsive Design  
-- Smooth Animations  
-- Loading States & Feedback  
-- Lists update straight after every change  
+frontend/src/
+  api/            API client
+  components/     Shared interface components
+  context/        Login, admin data and notifications
+  layout/         Navigation and page layouts
+  lib/            Helpers
+  pages/          Home, login, admin and agent pages
+  routes/         Route protection
+  types/          Shared types
 
----
+test_files/       Sample uploads
+```
 
-## 📸 Screenshots
+## Author
 
-### Landing Page
-![landing_page.png](project_images/landing_page.png)
+**Vivek D K**, Full Stack Developer
 
----
-### Admin Dashboard
-![admin-dashboard.png](project_images/admin-dashboard.png)
-
----
-### Agent Dashboard
-![Agent-dashboard.png](project_images/Agent-dashboard.png)
-
-
----
-
-## 📈 Future Improvements
-
-- Notification System  
-- Analytics Dashboard  
-- Pagination & Performance Optimization  
-- Agent Performance Metrics  
-
----
-
-## 👨‍💻 Author
-
-**Vivek DK**  
-Full Stack Developer  
-
-Tech Stack:  
-React • Node.js • MongoDB • TypeScript  
-
----
-
-## ⭐ Support
-
-If you found this project useful:
-
-- ⭐ Star the repository  
-- 🍴 Fork the repository  
+[GitHub](https://github.com/Vivek-DK) | [LinkedIn](https://linkedin.com/in/vivekdk1310) | [Email](mailto:vivek.dkrishnamurthy@gmail.com)
