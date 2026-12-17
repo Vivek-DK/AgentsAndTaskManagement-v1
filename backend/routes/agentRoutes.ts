@@ -2,7 +2,6 @@ import { Router } from "express";
 import {
   addAgent,
   getAgents,
-  getTasks,
   getMyProfile,
   deactivateAgent,
 } from "../controllers/agentController";
@@ -27,13 +26,6 @@ router.get(
   protect, 
   authorize("admin"), 
   getAgents
-);
-
-router.get(
-  "/tasks", 
-  protect, 
-  authorize("admin"), 
-  getTasks
 );
 
 router.get(

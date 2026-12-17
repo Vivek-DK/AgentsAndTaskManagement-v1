@@ -17,6 +17,7 @@ A web app that shares a list of contacts equally between a team of agents. An ad
 - [API reference](#api-reference)
 - [Security](#security)
 - [Project structure](#project-structure)
+- [License](#license)
 
 ## Features
 
@@ -79,7 +80,7 @@ cd AgentsAndTaskManagement-v1
 
 ### 2. Configure the backend
 
-Set these values in `backend/.env`. Never commit real credentials.
+Copy `backend/.env.example` to `backend/.env` and fill in your own values. `.env` is ignored by Git.
 
 ```env
 NODE_ENV=development
@@ -205,6 +206,10 @@ frontend/src/
 
 test_files/       Sample uploads
 ```
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ## Author
 
